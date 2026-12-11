@@ -42,6 +42,8 @@ button,input,select{font:inherit;color:inherit}
 .tag .who i{width:10px;height:10px;display:inline-block}
 .tag .num{font-family:var(--display);font-weight:800;font-size:40px;line-height:1}
 .tag .was{font-size:11.5px;color:#4b4320;min-height:16px}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
+.tag.pop{animation:pop .55s ease-out}
 .reset{align-self:center;background:none;border:1px solid #5b626d;color:#fff;padding:8px 12px;cursor:pointer;border-radius:3px;font-size:13px}
 .reset:hover{border-color:#fff}
 .reset[hidden]{display:none}
@@ -322,10 +324,6 @@ ul.pts b{font-weight:700}
       <div id="afnChart"></div>
     </div>
   </div>
-  <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h3 id="afnTitle"></h3><p class="cap">$ billions. AFN = required assets − spontaneous liabilities − retained earnings. Both firms are assumed to be at full capacity.</p><div class="tw" id="afnTable"></div><p class="src">Source: Part 3, Tables 1 and 3. Amazon calendar 2025, Walmart fiscal 2026.</p></div>
-    <div class="card"><h3>Where the assets sit</h3><p class="cap">Assets held per $100 of sales. Working capital is not the difference. Property and equipment is.</p><div id="intens"></div><div id="intensX"></div><p class="src">Source: Part 3, Table 2.</p></div>
-  </div>
   <div class="card ink" style="margin-top:16px">
     <div class="grid g-a" style="align-items:center">
       <div>
@@ -335,6 +333,10 @@ ul.pts b{font-weight:700}
       </div>
       <div id="gap"></div>
     </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3 id="afnTitle"></h3><p class="cap">$ billions. AFN = required assets − spontaneous liabilities − retained earnings. Both firms are assumed to be at full capacity.</p><div class="tw" id="afnTable"></div><p class="src">Source: Part 3, Tables 1 and 3. Amazon calendar 2025, Walmart fiscal 2026.</p></div>
+    <div class="card"><h3>Where the assets sit</h3><p class="cap">Assets held per $100 of sales. Working capital is not the difference. Property and equipment is.</p><div id="intens"></div><div id="intensX"></div><p class="src">Source: Part 3, Table 2.</p></div>
   </div>
 </section>
 
@@ -348,7 +350,7 @@ ul.pts b{font-weight:700}
     <div class="card">
       <h3>Inputs</h3>
       <div class="ctl"><label for="rf">Risk-free rate <output id="rfO"></output></label><input type="range" id="rf" min="2" max="7" step="0.01"><span class="hint">10-year Treasury, the rate in Damodaran’s December 1, 2026 estimate.</span></div>
-      <div class="ctl"><label for="mrp">Market risk premium <output id="mrpO"></output></label><input type="range" id="mrp" min="3" max="7" step="0.01"><span class="hint">Damodaran’s implied premium is 4.62%. <button class="btn ghost" id="mrpHist" style="padding:1px 6px;font-size:12px">Try the 5.5% historical premium</button></span></div>
+      <div class="ctl"><label for="mrp">Market risk premium <output id="mrpO"></output></label><input type="range" id="mrp" min="3" max="7" step="0.01"><span class="hint">Damodaran’s implied premium is 4.62%.</span><div class="btns"><button class="btn" id="mrpHist">Try the 5.5% historical premium</button></div></div>
       <div class="ctl"><label for="jp">Judgmental premium over bond yield <output id="jpO"></output></label><input type="range" id="jp" min="3" max="5" step="0.05"><span class="hint">The course range is 3% to 5%.</span></div>
       <div class="split" style="margin-top:6px">
         <div>
@@ -375,6 +377,7 @@ ul.pts b{font-weight:700}
       </div>
     </div>
     <div class="stack">
+      <div class="card" id="waccNow"></div>
       <div class="card">
         <h3>Cost of equity by method</h3>
         <p class="cap">The filled marker is the average of the methods switched on. Walmart’s three methods disagree by more than three points, which is why no single one is trusted.</p>
@@ -737,7 +740,7 @@ const windowData = n => ({ months: RET.months.slice(-n), a: RET.amzn.slice(-n), 
 // ---------- header tags ----------
 function renderTags() {
   const L = live(), dirty = costDirty();
-  $('tagA').textContent = pct(L.a.wacc, 2); $('tagW').textContent = pct(L.w.wacc, 2);
+  [['tagA', L.a.wacc], ['tagW', L.w.wacc]].forEach(([id, v]) => { const el = $(id), txt = pct(v, 2); if (el.textContent && el.textContent !== txt) { const t = el.parentElement; t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop'); } el.textContent = txt; });
   $('wasA').textContent = dirty && Math.abs(L.a.wacc - REPORT.a.wacc) > 0.004 ? 'Report: ' + pct(REPORT.a.wacc, 2) : '';
   $('wasW').textContent = dirty && Math.abs(L.w.wacc - REPORT.w.wacc) > 0.004 ? 'Report: ' + pct(REPORT.w.wacc, 2) : '';
   $('resetAll').hidden = !dirty;
@@ -941,7 +944,7 @@ function renderFunding() {
   o += `<line x1="${x(S.g)}" x2="${x(S.g)}" y1="${t}" y2="${H - b}" stroke="${C.ink}" stroke-dasharray="3 3"/>`;
   o += `<line x1="${x(0)}" y1="${y(va[0])}" x2="${x(gmax)}" y2="${y(va[1])}" stroke="${C.a}" stroke-width="3"/><line x1="${x(0)}" y1="${y(vw[0])}" x2="${x(gmax)}" y2="${y(vw[1])}" stroke="${C.w}" stroke-width="3"/>`;
   [[ca, C.a, 'Amazon', -1], [cw, C.w, 'Walmart', 1]].forEach(([c, col, nm, side]) => {
-    if (c > 0 && c <= gmax) o += `<circle cx="${x(c)}" cy="${y(0)}" r="7" fill="#fff" stroke="${col}" stroke-width="3" data-tip="<b>${nm}</b> funds its own growth up to ${pct(c)}"/><text x="${x(c)}" y="${y(0) + (side < 0 ? 26 : -14)}" text-anchor="middle" class="v" style="font-size:13.5px">${pct(c)}</text>`;
+    if (c > 0 && c <= gmax) o += `<circle cx="${x(c)}" cy="${y(0)}" r="7" fill="#fff" stroke="${col}" stroke-width="3" data-tip="<b>${nm}</b> funds its own growth up to ${pct(c)}"/><text x="${x(c)}" y="${y(0) + (side < 0 ? 26 : -14)}" text-anchor="middle" class="v" style="font-size:13.5px" paint-order="stroke" stroke="#fff" stroke-width="4">${pct(c)}</text>`;
   });
   const labs = [{ v: xa.afn, col: C.a }, { v: xw.afn, col: C.w }].map(p => ({ ...p, y: y(p.v) })).sort((p, q) => p.y - q.y);
   if (labs[1].y - labs[0].y < 20) { const mid = (labs[0].y + labs[1].y) / 2; labs[0].y = mid - 10; labs[1].y = mid + 10; }
@@ -993,6 +996,13 @@ function renderCost() {
   const L = live(), m = S.mkt, ca = S.coc.amzn, cw = S.coc.wmt;
   const out = { rf: pct(m.rf, 2), mrp: pct(m.mrp, 2), jp: pct(m.jp, 2), bA: num(ca.beta, 2), bW: num(cw.beta, 2), spA: pct(ca.spread, 2), spW: pct(cw.spread, 2), txA: pct(ca.tax), txW: pct(cw.tax), wdA: pct(ca.wd), wdW: pct(cw.wd), dg: pct(cw.divG) };
   for (const k in out) $(k + 'O').textContent = out[k];
+  $('mrpHist').classList.toggle('on', Math.abs(m.mrp - DATA.mkt.mrpHist) < 1e-9);
+  const ch = [], was = (lab, now, base, f) => { if (Math.abs(now - base) > 1e-9) ch.push(`${lab} ${f(now)} (report ${f(base)})`); };
+  was('market risk premium', m.mrp, B0.mkt.mrp, v => pct(v, 2)); was('risk-free rate', m.rf, B0.mkt.rf, v => pct(v, 2)); was('judgmental premium', m.jp, B0.mkt.jp, v => pct(v, 2));
+  [['Amazon', ca, B0.coc.amzn], ['Walmart', cw, B0.coc.wmt]].forEach(([nm, c, b]) => { was(nm + ' beta', c.beta, b.beta, v => num(v, 2)); was(nm + ' credit spread', c.spread, b.spread, v => pct(v, 2)); was(nm + ' tax rate', c.tax, b.tax, v => pct(v)); was(nm + ' debt weight', c.wd, b.wd, v => pct(v)); if (JSON.stringify(c.use) !== JSON.stringify(b.use)) ch.push(nm + ' equity methods'); });
+  was('Walmart dividend growth', cw.divG, B0.coc.wmt.divG, v => pct(v));
+  const blk = (nm, sw, r, rep) => { const dlt = r.wacc - rep.wacc, moved = Math.abs(dlt) > 0.004; return `<div><p class="lab"><span class="dot ${sw}"></span>${nm} WACC</p><p class="fig">${moved ? `<span class="hl">${pct(r.wacc, 2)}</span>` : pct(r.wacc, 2)}</p><p style="margin-top:6px">${moved ? `<span class="pill ${dlt > 0 ? 'bad' : 'good'}">${sgn(dlt)} points</span> <span class="lab" style="font-weight:500">from ${pct(rep.wacc, 2)} in the report</span>` : '<span class="pill neu">Same as the report</span>'}</p></div>`; };
+  $('waccNow').innerHTML = `<div class="grid g2" style="align-items:start">${blk('Amazon', 'sw-a', L.a, REPORT.a)}${blk('Walmart', 'sw-w', L.w, REPORT.w)}</div>${ch.length ? `<p class="note" style="margin-top:12px"><b>Changed from the report:</b> ${ch.join(', ')}.</p>` : ''}`;
   // method dot plot
   const rows = [['Amazon', L.a, ca, C.a, C.as], ['Walmart', L.w, cw, C.w, C.ws]];
   const vals = rows.flatMap(([, r]) => [r.capm, r.by, r.ddm, r.final]).filter(v => v != null && isFinite(v));
